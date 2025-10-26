@@ -1,0 +1,39 @@
+{
+  "_id": "_design/unemployment",
+  "views": {
+    "by_country": {
+      "map": "function(doc) {\n     if (doc['Country Code']) {\n       emit(doc['Country Code'], {\n         name: doc['Country Name'],\n         code: doc['Country Code'],\n         latest_year: doc['2021'],\n         earliest_year: doc['1991']\n       });\n     }\n   }",
+      "reduce": "_count"
+    },
+    "by_country_range": {
+      "map": "function(doc) {\n     if (doc['Country Code']) {\n       emit(doc['Country Code'], {\n         unemployment_2021: doc['2021'],\n         unemployment_2000: doc['2000']\n       });\n     }\n   }"
+    },
+    "total_unemployment": {
+      "map": "function(doc) {\n     if (doc['Country Code']) {\n       for (var year = 1991; year <= 2021; year++) {\n         if (doc[year.toString()]) {\n           emit(doc['Country Code'], parseFloat(doc[year.toString()]));\n         }\n       }\n     }\n   }",
+      "reduce": "_sum"
+    },
+    "country_count": {
+      "map": "function(doc) {\n     if (doc['Country Name']) {\n       emit('total', 1);\n     }\n   }",
+      "reduce": "_count"
+    },
+    "unemployment_stats_2021": {
+      "map": "function(doc) {\n     if (doc['2021']) {\n       emit('2021', parseFloat(doc['2021']));\n     }\n   }",
+      "reduce": "_stats"
+    },
+    "avg_by_decade": {
+      "map": "function(doc) {\n  if (doc['Country Code']) {\n    \n    // 1990s\n    var sum_90s = 0, count_90s = 0;\n    for (var y = 1991; y <= 1999; y++) {\n      var val = parseFloat(doc[y.toString()]);\n      if (!isNaN(val)) {\n        sum_90s += val;\n        count_90s++;\n      }\n    }\n    if (count_90s > 0) {\n      emit(['1990s', doc['Country Code']], { sum: sum_90s, count: count_90s });\n    }\n\n    // 2000s\n    var sum_00s = 0, count_00s = 0;\n    for (var y = 2000; y <= 2009; y++) {\n      var val = parseFloat(doc[y.toString()]);\n      if (!isNaN(val)) {\n        sum_00s += val;\n        count_00s++;\n      }\n    }\n    if (count_00s > 0) {\n      emit(['2000s', doc['Country Code']], { sum: sum_00s, count: count_00s });\n    }\n\n    // 2010s\n    var sum_10s = 0, count_10s = 0;\n    for (var y = 2010; y <= 2019; y++) {\n      var val = parseFloat(doc[y.toString()]);\n      if (!isNaN(val)) {\n        sum_10s += val;\n        count_10s++;\n      }\n    }\n    if (count_10s > 0) {\n      emit(['2010s', doc['Country Code']], { sum: sum_10s, count: count_10s });\n    }\n\n    // 2020s\n    var sum_20s = 0, count_20s = 0;\n    for (var y = 2020; y <= 2021; y++) {\n      var val = parseFloat(doc[y.toString()]);\n      if (!isNaN(val)) {\n        sum_20s += val;\n        count_20s++;\n      }\n    }\n    if (count_20s > 0) {\n      emit(['2020s', doc['Country Code']], { sum: sum_20s, count: count_20s });\n    }\n  }\n}",
+      "reduce": "function(keys, values, rereduce) {\n     var total_sum = 0;\n     var total_count = 0;\n     \n     for (var i = 0; i < values.length; i++) {\n       total_sum += values[i].sum;\n       total_count += values[i].count;\n     }\n     return {\n       sum: total_sum,\n       count: total_count,\n       average: total_sum / total_count\n     };\n   }"
+    },
+    "trend_analysis": {
+      "map": "function(doc) {\n     if (doc['Country Code'] && doc['1991'] && doc['2021']) {\n       var start_rate = parseFloat(doc['1991']);\n       var end_rate = parseFloat(doc['2021']);\n       var change = end_rate - start_rate;\n       var percent_change = (change / start_rate) * 100;\n       \n       var trend;\n       if (percent_change > 10) {\n         trend = 'Increasing';\n       } else if (percent_change < -10) {\n         trend = 'Decreasing';\n       } else {\n         trend = 'Stable';\n       }\n       \n       emit(trend, {\n         country: doc['Country Name'],\n         code: doc['Country Code'],\n         start: start_rate,\n         end: end_rate,\n         change: change,\n         percent_change: percent_change.toFixed(2)\n       });\n     }\n   }",
+      "reduce": "_count"
+    },
+    "high_unemployment": {
+      "map": "function(doc) {\n     if (doc['2021']) {\n       var rate = parseFloat(doc['2021']);\n       if (rate > 10) {\n         emit(rate, {\n           country: doc['Country Name'],\n           code: doc['Country Code'],\n           unemployment_rate: rate\n         });\n       }\n     }\n   }"
+    },
+    "covid_impact": {
+      "map": "function(doc) {\n     if (doc['2020'] && doc['2021']) {\n       var rate_2020 = parseFloat(doc['2020']);\n       var rate_2021 = parseFloat(doc['2021']);\n       var change = rate_2021 - rate_2020;\n       \n       emit(change, {\n         country: doc['Country Name'],\n         code: doc['Country Code'],\n         unemployment_2020: rate_2020,\n         unemployment_2021: rate_2021,\n         change: change.toFixed(2)\n       });\n     }\n   }"
+    }
+  },
+  "language": "javascript"
+}

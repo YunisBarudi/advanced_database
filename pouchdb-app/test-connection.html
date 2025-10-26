@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connection Test - PouchDB App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-box {
+            background: white;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .pending {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+        code {
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>PouchDB App - Connection Test</h1>
+    <p>This page tests your CouchDB connection before using the main app.</p>
+
+    <div class="test-box">
+        <h2>Test 1: CouchDB Server</h2>
+        <div id="test1" class="status pending">Waiting...</div>
+        <pre id="result1"></pre>
+    </div>
+
+    <div class="test-box">
+        <h2>Test 2: Database Exists</h2>
+        <div id="test2" class="status pending">Waiting...</div>
+        <pre id="result2"></pre>
+    </div>
+
+    <div class="test-box">
+        <h2>Test 3: CORS Configuration</h2>
+        <div id="test3" class="status pending">Waiting...</div>
+        <pre id="result3"></pre>
+    </div>
+
+    <div class="test-box">
+        <h2>Test 4: PouchDB Library</h2>
+        <div id="test4" class="status pending">Waiting...</div>
+        <pre id="result4"></pre>
+    </div>
+
+    <div class="test-box">
+        <h2>Test 5: Create Local Database</h2>
+        <div id="test5" class="status pending">Waiting...</div>
+        <pre id="result5"></pre>
+    </div>
+
+    <div class="test-box">
+        <button onclick="runAllTests()">Run All Tests</button>
+        <button onclick="location.href='index.html'">Go to Main App</button>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pouchdb@8.0.1/dist/pouchdb.min.js"></script>
+    <script>
+        const CONFIG = {
+            remoteDbUrl: 'http://localhost:5984/countries_db',
+            auth: {
+                username: 'admin',
+                password: 'mtu12345'
+            }
+        };
+
+        function updateStatus(testId, status, message, details = '') {
+            const statusEl = document.getElementById(`test${testId}`);
+            const resultEl = document.getElementById(`result${testId}`);
+            
+            statusEl.className = 'status ' + status;
+            statusEl.textContent = message;
+            resultEl.textContent = details;
+        }
+
+        async function test1_CouchDBServer() {
+            try {
+                const response = await fetch('http://localhost:5984/', {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateStatus(1, 'success', 
+                        'CouchDB is running', 
+                        JSON.stringify(data, null, 2));
+                    return true;
+                } else {
+                    updateStatus(1, 'error', 
+                        'CouchDB responded with error', 
+                        `Status: ${response.status}`);
+                    return false;
+                }
+            } catch (error) {
+                updateStatus(1, 'error', 
+                    'Cannot connect to CouchDB', 
+                    `Error: ${error.message}\n\nMake sure CouchDB is running on http://localhost:5984`);
+                return false;
+            }
+        }
+
+        async function test2_DatabaseExists() {
+            try {
+                const url = CONFIG.remoteDbUrl;
+                const auth = btoa(`${CONFIG.auth.username}:${CONFIG.auth.password}`);
+                
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Authorization': `Basic ${auth}`
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateStatus(2, 'success', 
+                        'Database exists', 
+                        JSON.stringify(data, null, 2));
+                    return true;
+                } else if (response.status === 404) {
+                    updateStatus(2, 'error', 
+                        'Database not found', 
+                        `Create it with:\ncurl -X PUT http://admin:admin@localhost:5984/countries_db`);
+                    return false;
+                } else if (response.status === 401) {
+                    updateStatus(2, 'error', 
+                        'Authentication failed', 
+                        'Check username/password in config');
+                    return false;
+                } else {
+                    updateStatus(2, 'error', 
+                        `Error: ${response.status}`, 
+                        await response.text());
+                    return false;
+                }
+            } catch (error) {
+                updateStatus(2, 'error', 
+                    'Connection failed', 
+                    error.message);
+                return false;
+            }
+        }
+
+        async function test3_CORS() {
+            try {
+                const url = CONFIG.remoteDbUrl;
+                const auth = btoa(`${CONFIG.auth.username}:${CONFIG.auth.password}`);
+                
+                // Make request with Origin header to trigger CORS
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Authorization': `Basic ${auth}`
+                    },
+                    mode: 'cors',
+                    credentials: 'include'
+                });
+                
+                const corsHeader = response.headers.get('Access-Control-Allow-Origin');
+                const corsCredentials = response.headers.get('Access-Control-Allow-Credentials');
+                
+                if (corsHeader || corsCredentials) {
+                    const details = [];
+                    if (corsHeader) details.push(`Access-Control-Allow-Origin: ${corsHeader}`);
+                    if (corsCredentials) details.push(`Access-Control-Allow-Credentials: ${corsCredentials}`);
+                    
+                    updateStatus(3, 'success', 
+                        'CORS is properly configured', 
+                        details.join('\n'));
+                    return true;
+                } else {
+                    updateStatus(3, 'success', 
+                        'CORS is working', 
+                        'Connection successful without CORS errors. CORS is properly configured.');
+                    return true;
+                }
+            } catch (error) {
+                if (error.message.includes('CORS')) {
+                    updateStatus(3, 'error', 
+                        'CORS is not enabled', 
+                        'Run setup-cors-complete.bat to enable CORS\n\nError: ' + error.message);
+                    return false;
+                } else {
+                    updateStatus(3, 'error', 
+                        'CORS test failed', 
+                        error.message);
+                    return false;
+                }
+            }
+        }
+
+        async function test4_PouchDB() {
+            try {
+                if (typeof PouchDB === 'undefined') {
+                    updateStatus(4, 'error', 
+                        'PouchDB not loaded', 
+                        'Library failed to load from CDN');
+                    return false;
+                }
+                
+                updateStatus(4, 'success', 
+                    'PouchDB library loaded', 
+                    `Version: ${PouchDB.version || 'Unknown'}\nType: ${typeof PouchDB}`);
+                return true;
+            } catch (error) {
+                updateStatus(4, 'error', 
+                    'PouchDB error', 
+                    error.message);
+                return false;
+            }
+        }
+
+        async function test5_LocalDB() {
+            try {
+                const db = new PouchDB('unemployment_local');
+                const info = await db.info();
+                await db.destroy();
+                
+                updateStatus(5, 'success', 
+                    'Local database created', 
+                    `Database adapter: ${info.adapter}\n` + JSON.stringify(info, null, 2));
+                return true;
+            } catch (error) {
+                updateStatus(5, 'error', 
+                    'Local database failed', 
+                    error.message);
+                return false;
+            }
+        }
+
+        async function runAllTests() {
+            console.log('Running all tests...');
+            
+            await test1_CouchDBServer();
+            await new Promise(r => setTimeout(r, 500));
+            
+            await test2_DatabaseExists();
+            await new Promise(r => setTimeout(r, 500));
+            
+            await test3_CORS();
+            await new Promise(r => setTimeout(r, 500));
+            
+            await test4_PouchDB();
+            await new Promise(r => setTimeout(r, 500));
+            
+            await test5_LocalDB();
+            
+            console.log('All tests completed!');
+        }
+
+        // Auto-run on page load
+        window.addEventListener('load', () => {
+            setTimeout(runAllTests, 500);
+        });
+    </script>
+</body>
+</html>

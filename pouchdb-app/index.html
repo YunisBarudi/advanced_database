@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PouchDB Offline-First CRUD App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Offline-First Unemployment Database</h1>
+            <p class="subtitle">PouchDB - CouchDB Synchronization</p>
+        </header>
+
+        <div class="sync-status" id="syncStatus">
+            <span class="status-indicator" id="statusIndicator"></span>
+            <span id="statusText">Not Connected</span>
+        </div>
+
+        <div class="sync-controls">
+            <button onclick="startSync()" class="btn btn-primary">Start Sync</button>
+            <button onclick="stopSync()" class="btn btn-secondary">Stop Sync</button>
+            <button onclick="loadCountries()" class="btn btn-info">Refresh</button>
+        </div>
+
+        <div class="card">
+            <h2>Add/Update Country Unemployment Data</h2>
+            <form id="countryForm" onsubmit="saveCountry(event)">
+                <input type="hidden" id="docId" value="">
+                <input type="hidden" id="docRev" value="">
+                
+                <div class="form-group">
+                    <label for="countryName">Country Name:</label>
+                    <input type="text" id="countryName" required placeholder="e.g., Ireland">
+                </div>
+
+                <div class="form-group">
+                    <label for="capital">Country Code (3 letters):</label>
+                    <input type="text" id="capital" required placeholder="e.g., IRL" maxlength="3" style="text-transform: uppercase;">
+                </div>
+
+                <div class="form-group">
+                    <label for="population">Unemployment Rate 2021 (%):</label>
+                    <input type="number" id="population" required placeholder="e.g., 7.5" step="0.01" min="0" max="100">
+                </div>
+
+                <div class="form-group">
+                    <label for="continent">Unemployment Rate 2020 (%):</label>
+                    <input type="number" id="continent" required placeholder="e.g., 7.2" step="0.01" min="0" max="100">
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-success">Save</button>
+                    <button type="button" onclick="clearForm()" class="btn btn-secondary">Clear</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Countries Unemployment Data</h2>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search countries..." onkeyup="filterCountries()">
+            </div>
+            <div id="countriesList" class="countries-list">
+                <p class="loading">Loading countries...</p>
+            </div>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stat-item">
+                <span class="stat-label">Total Countries:</span>
+                <span class="stat-value" id="totalCount">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Local DB:</span>
+                <span class="stat-value" id="localDbName">unemployment_local</span>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pouchdb@8.0.1/dist/pouchdb.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
